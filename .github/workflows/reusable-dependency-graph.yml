@@ -1,0 +1,38 @@
+name: Reusable Dependency Graph
+
+on:
+  workflow_call:
+    inputs:
+      projects:
+        description: 'JSON array of Gradle project directories'
+        required: true
+        type: string
+      java-version:
+        description: 'Java version to set up'
+        required: false
+        type: string
+        default: '11'
+
+jobs:
+  submit-dependencies:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(inputs.projects) }}
+
+    steps:
+      - uses: opencadc/.github/.github/actions/setup-gradle-env@main
+        with:
+          java-version: ${{ inputs.java-version }}
+
+      - name: Link root Gradle wrapper into ${{ matrix.project }}
+        run: |
+          ln -sf "$GITHUB_WORKSPACE/gradlew" "${{ matrix.project }}/gradlew"
+          ln -sfn "$GITHUB_WORKSPACE/gradle" "${{ matrix.project }}/gradle"
+
+      - name: Submit dependencies for ${{ matrix.project }}
+        uses: gradle/actions/dependency-submission@v4
+        with:
+          dependency-graph-include-configurations: 'runtimeClasspath'
+          build-root-directory: ${{ matrix.project }}
